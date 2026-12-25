@@ -1,6 +1,8 @@
 // Gesture handler must load before navigation modules (Expo Router requirement).
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
+import { BigShouldersDisplay_700Bold, BigShouldersDisplay_800ExtraBold, useFonts } from "@expo-google-fonts/big-shoulders-display";
+import { QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -16,8 +18,10 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { AuthGate } from "../components/gym/AuthGate";
+import { AuthProvider, queryClient } from "../lib/auth";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { fonts, navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -57,6 +61,7 @@ export const unstable_settings = {
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
+  const [fontsReady, fontsFailed] = useFonts({ BigShouldersDisplay_700Bold, BigShouldersDisplay_800ExtraBold });
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.
@@ -71,7 +76,7 @@ export default function RootLayout() {
   }, [scheme]);
 
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
-  if (!entranceReady) return null;
+  if (!entranceReady || (!fontsReady && !fontsFailed)) return null;
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.
@@ -84,15 +89,30 @@ export default function RootLayout() {
                 <LovablePreviewTextSelection />
                 <ReduceMotionSync />
                 <OSBridge />
-                <StatusBar style="auto" />
-                <ExpandHost>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      ...platformStackOptions,
-                    }}
-                  />
-                </ExpandHost>
+                <StatusBar style="light" />
+                <QueryClientProvider client={queryClient}>
+                  <AuthProvider>
+                    <ExpandHost>
+                      <AuthGate>
+                        <Stack
+                          screenOptions={{
+                            headerShown: true,
+                            headerShadowVisible: false,
+                            headerBackButtonDisplayMode: "minimal",
+                            headerStyle: { backgroundColor: palette.dark.background },
+                            headerTintColor: palette.dark.foreground,
+                            headerTitleStyle: { fontFamily: fonts.displayBold, fontSize: 22, color: palette.dark.foreground },
+                            contentStyle: { backgroundColor: palette.dark.background },
+                            ...platformStackOptions,
+                          }}
+                        >
+                          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "" }} />
+                          <Stack.Screen name="exercise-picker" options={{ presentation: "modal", title: "Add exercises" }} />
+                        </Stack>
+                      </AuthGate>
+                    </ExpandHost>
+                  </AuthProvider>
+                </QueryClientProvider>
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>
