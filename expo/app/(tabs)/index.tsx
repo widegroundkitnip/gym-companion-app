@@ -9,7 +9,7 @@ import { Text } from "@/components/ui/Text";
 import * as gym from "@/lib/api/endpoints";
 import { sessionTitle, type Template } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
-import { useActiveSession, useFolders, useStartWorkout, useTemplates } from "@/lib/hooks";
+import { startedOnPhone, useActiveSession, useFolders, useStartWorkout, useTemplates } from "@/lib/hooks";
 import { useThemeColors } from "@/lib/theme";
 import { formatDistance, toDateKey } from "@/lib/units";
 
@@ -50,7 +50,7 @@ export default function TrainScreen() {
   }, [templates.data, folders.data]);
 
   const session = active.data;
-  const startedAt = session ? new Date(Date.now() - (session.duration_seconds ?? 0) * 1000) : null;
+  const startedAt = session ? startedOnPhone(session) : null;
 
   return (
     <ListScreen

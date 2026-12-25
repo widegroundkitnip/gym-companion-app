@@ -6,9 +6,22 @@ import { useToast } from "@/components/ui/Toast";
 
 import { explain } from "./api/client";
 import * as gym from "./api/endpoints";
+import type { WorkoutSession } from "./api/types";
+
+/** A session with the moment this phone received it, so a running clock can be drawn from its duration. */
+export type Stamped = WorkoutSession & { clientAt: number };
+export const stamp = (s: WorkoutSession): Stamped => ({ ...s, clientAt: Date.now() });
+export const startedOnPhone = (s: Stamped) => new Date(s.clientAt - (s.duration_seconds ?? 0) * 1000);
 
 export const useActiveSession = () =>
-  useQuery({ queryKey: ["sessions", "active"], queryFn: async () => (await gym.sessions.list({ status: "active", limit: 1 })).items[0] ?? null });
+  useQuery({
+    queryKey: ["sessions", "active"],
+    queryFn: async () => {
+      const s = (await gym.sessions.list({ status: "active", limit: 1 })).items[0];
+      return s ? stamp(s) : null;
+    },
+  });
+export const useSession = (id: string) => useQuery({ queryKey: ["session", id], queryFn: async () => stamp(await gym.sessions.get(id)) });
 export const useTemplates = () => useQuery({ queryKey: ["templates"], queryFn: gym.templates.all });
 export const useFolders = () => useQuery({ queryKey: ["folders"], queryFn: async () => (await gym.folders.list()).items });
 export const usePrefs = () => useQuery({ queryKey: ["preferences"], queryFn: gym.account.preferences });
@@ -30,7 +43,7 @@ export function useStartWorkout() {
           return;
         }
         const session = await gym.sessions.start(templateId ? { template_id: templateId } : { template_id: null, ...(name ? { name } : {}) });
-        client.setQueryData(["session", session.id], session);
+        client.setQueryData(["session", session.id], stamp(session));
         client.invalidateQueries({ queryKey: ["sessions"] });
         router.push(`/workout/${session.id}`);
       } catch (e) {
